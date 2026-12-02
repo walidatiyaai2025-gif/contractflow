@@ -49,6 +49,22 @@ final class MobileAdvertisingConfig {
   bool get allowMobilePlacements =>
       mobileInventoryEnabled && !emergencyStop && !childDirected;
 
+  /// Prevent periodic config polls from destroying a healthy banner when
+  /// no ad-relevant policy or provider value has changed.
+  bool sameRuntimeSettings(MobileAdvertisingConfig other) =>
+      enabled == other.enabled &&
+      testMode == other.testMode &&
+      bannerEnabled == other.bannerEnabled &&
+      provider == other.provider &&
+      adMobBannerAdUnitId == other.adMobBannerAdUnitId &&
+      appLovinSdkKey == other.appLovinSdkKey &&
+      appLovinBannerAdUnitId == other.appLovinBannerAdUnitId &&
+      privacyPolicyUrl == other.privacyPolicyUrl &&
+      termsUrl == other.termsUrl &&
+      mobileInventoryEnabled == other.mobileInventoryEnabled &&
+      emergencyStop == other.emergencyStop &&
+      childDirected == other.childDirected;
+
   // Backward-compatible alias for callers/tests written before provider support.
   String get bannerAdUnitId => adMobBannerAdUnitId;
 

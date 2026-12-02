@@ -26,6 +26,16 @@ void main() {
         .allowMobilePlacements, isFalse);
   });
 
+  test('identical remote refresh cannot churn a loaded banner', () {
+    const current = MobileAdvertisingConfig.defaults();
+    const same = MobileAdvertisingConfig.defaults();
+    expect(current.sameRuntimeSettings(same), isTrue);
+    final changed = MobileAdvertisingConfig.fromData({
+      'mobile_ads_enabled': false,
+    });
+    expect(current.sameRuntimeSettings(changed), isFalse);
+  });
+
   test('banner retry backs off and resets after a successful load', () {
     final retry = AlkenzyBannerRetry();
     expect([for (var i = 0; i < 6; i++) retry.nextDelay().inSeconds],

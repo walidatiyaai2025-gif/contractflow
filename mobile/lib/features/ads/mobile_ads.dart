@@ -99,6 +99,9 @@ final class SafeContractsMobileAds extends ChangeNotifier {
       _privacyOptionsRequired;
 
   Future<void> configure(MobileAdvertisingConfig config) async {
+    if (_generation > 0 && _config.sameRuntimeSettings(config)) {
+      return;
+    }
     _generation++;
     final generation = _generation;
     _legacyRetryTimer?.cancel();

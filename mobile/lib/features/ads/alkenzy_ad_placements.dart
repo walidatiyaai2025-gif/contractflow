@@ -101,6 +101,7 @@ class _AlkenzyInlineBannerState extends State<AlkenzyInlineBanner> {
         if (mounted && revision == _revision) {
           setState(() => _loading = false);
           AlkenzyAdDiagnostics.record(widget.slot.name, 'readiness-blocked');
+          _scheduleRetry(revision);
         }
         return;
       }
