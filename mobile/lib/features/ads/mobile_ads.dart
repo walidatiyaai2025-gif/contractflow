@@ -199,7 +199,9 @@ final class SafeContractsMobileAds extends ChangeNotifier {
 
   void _scheduleLegacyRetry(MobileAdvertisingConfig config, int generation) {
     if (generation != _generation || !_config.canRequestBanner ||
-        _config.provider != MobileAdProvider.admob) return;
+        _config.provider != MobileAdProvider.admob) {
+      return;
+    }
     _legacyRetryTimer?.cancel();
     final delay = _legacyRetry.nextDelay();
     AlkenzyAdDiagnostics.record('footer', 'retry-scheduled');

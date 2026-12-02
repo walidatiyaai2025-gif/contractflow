@@ -33,12 +33,14 @@ final class AlkenzyAdDiagnostics {
     );
     _events.add(event);
     if (_events.length > 200) _events.removeAt(0);
-    debugPrint('[AlkenzyAds] ' +
-        event.time.toIso8601String() +
-        ' placement=' + placement +
-        ' event=' + action +
-        (code == null ? '' : ' error_code=' + code.toString()) +
-        (domain == null ? '' : ' error_domain=' + domain));
+    debugPrint(<String>[
+      '[AlkenzyAds]',
+      event.time.toIso8601String(),
+      'placement=$placement',
+      'event=$action',
+      if (code != null) 'error_code=$code',
+      if (domain != null) 'error_domain=$domain',
+    ].join(' '));
   }
 
   @visibleForTesting

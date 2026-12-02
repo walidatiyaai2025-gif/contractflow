@@ -57,7 +57,9 @@ class _AlkenzyInlineBannerState extends State<AlkenzyInlineBanner> {
     _requestedUnit = null;
     _loading = false;
     if (mounted) setState(() {});
-    if (previous != null) _disposeAfterDetach(previous);
+    if (previous != null) {
+      _disposeAfterDetach(previous);
+    }
   }
 
   void _onAdsChanged() {
