@@ -53,7 +53,7 @@ final class MobileAdvertisingConfig {
   String get bannerAdUnitId => adMobBannerAdUnitId;
 
   bool get canRequestBanner {
-    if (!enabled || !bannerEnabled) return false;
+    if (!allowMobilePlacements || !enabled || !bannerEnabled) return false;
     return switch (provider) {
       MobileAdProvider.admob =>
         testMode || _isAdMobAdUnitId(adMobBannerAdUnitId),
