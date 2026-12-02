@@ -56,20 +56,28 @@ class _AlkenzyInlineBannerState extends State<AlkenzyInlineBanner> {
     _banner = null;
     _requestedUnit = null;
     _loading = false;
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {});
+    }
     if (previous != null) {
       _disposeAfterDetach(previous);
     }
   }
 
   void _onAdsChanged() {
-    if (!mounted) return;
+    if (!mounted) {
+      return;
+    }
     if (!_ads.canUseGooglePlacements) {
-      if (_banner != null || _requestedUnit != null) _clear();
+      if (_banner != null || _requestedUnit != null) {
+        _clear();
+      }
       return;
     }
     final unit = AlkenzyAdUnits.banner(widget.slot, testMode: _ads.testMode);
-    if (unit != _requestedUnit) _clear();
+    if (unit != _requestedUnit) {
+      _clear();
+    }
     if (!_loading && _banner == null && _retryTimer?.isActive != true) {
       unawaited(_load(unit));
     }
@@ -77,13 +85,17 @@ class _AlkenzyInlineBannerState extends State<AlkenzyInlineBanner> {
 
   void _scheduleRetry(int revision) {
     if (!mounted || revision != _revision ||
-        !_ads.canUseGooglePlacements) return;
+        !_ads.canUseGooglePlacements) {
+      return;
+    }
     _retryTimer?.cancel();
     final delay = _retry.nextDelay();
     AlkenzyAdDiagnostics.record(widget.slot.name, 'retry-scheduled');
     _retryTimer = Timer(delay, () {
       _retryTimer = null;
-      if (mounted && revision == _revision) _onAdsChanged();
+      if (mounted && revision == _revision) {
+        _onAdsChanged();
+      }
     });
   }
 
@@ -92,7 +104,9 @@ class _AlkenzyInlineBannerState extends State<AlkenzyInlineBanner> {
     _requestedUnit = unit;
     final revision = ++_revision;
     AlkenzyAdDiagnostics.record(widget.slot.name, 'load');
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {});
+    }
     gma.BannerAd? created;
     try {
       if (!await _ads.ensureGooglePlacementsReady() ||
@@ -130,7 +144,9 @@ class _AlkenzyInlineBannerState extends State<AlkenzyInlineBanner> {
               return;
             }
             setState(() {
-              if (identical(_banner, ad)) _banner = null;
+              if (identical(_banner, ad)) {
+                _banner = null;
+              }
               _loading = false;
             });
             _disposeAfterDetach(ad);
@@ -142,7 +158,9 @@ class _AlkenzyInlineBannerState extends State<AlkenzyInlineBanner> {
       );
       await created.load();
     } on Object {
-      if (created != null) _disposeAfterDetach(created);
+      if (created != null) {
+        _disposeAfterDetach(created);
+      }
       if (mounted && revision == _revision) {
         setState(() {
           _banner = null;
@@ -166,7 +184,9 @@ class _AlkenzyInlineBannerState extends State<AlkenzyInlineBanner> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_ads.canUseGooglePlacements) return const SizedBox.shrink();
+    if (!_ads.canUseGooglePlacements) {
+      return const SizedBox.shrink();
+    }
     final ad = _banner;
     if (ad == null && !_loading && _retryTimer?.isActive != true) {
       return const SizedBox.shrink();
