@@ -75,14 +75,21 @@ final class MobileBootstrapController extends ChangeNotifier {
         return;
       }
 
-      final nextConfigController = MobileConfigController(client);
+      final nextConfigController = MobileConfigController(
+        client,
+        onConfigChanged: (next) {
+          usingConfigDefaults = false;
+          unawaited(SafeContractsMobileAds.instance.configure(next.ads));
+          if (state == MobileBootstrapState.ready) notifyListeners();
+        },
+      );
       await nextConfigController.load();
+      configController?.dispose();
       configController = nextConfigController;
       usingConfigDefaults =
           nextConfigController.state == MobileConfigState.error;
 
       final config = nextConfigController.config;
-      unawaited(SafeContractsMobileAds.instance.configure(config.ads));
       final policy = MobileNavigationPolicy.resolve(session, config);
       navigationPolicy = policy;
       final dashboard = DashboardController(
