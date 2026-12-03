@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'package:flutter/material.dart';
 
@@ -44,6 +47,7 @@ import '../suppliers/suppliers.dart';
 import '../suppliers/suppliers_screen.dart';
 import '../ui/safecontracts_design.dart';
 import 'navigation_policy.dart';
+import 'auto_tour_mode.dart';
 
 final class SafeContractsShell extends StatefulWidget {
   const SafeContractsShell({
@@ -90,6 +94,7 @@ final class SafeContractsShell extends StatefulWidget {
 final class _SafeContractsShellState extends State<SafeContractsShell>
     with WidgetsBindingObserver {
   static const Duration _liveRefreshInterval = Duration(seconds: 12);
+  static const String _autoTourPreferenceKey = 'alkenzy_auto_tour_v1';
 
   MobileDestination _selected = MobileDestination.dashboard;
   Timer? _liveRefreshTimer;
@@ -98,11 +103,16 @@ final class _SafeContractsShellState extends State<SafeContractsShell>
   int _liveRefreshRevision = 0;
   DateTime? _backgroundAt;
   bool _adNavigationInFlight = false;
+  final FlutterSecureStorage _autoTourStorage = const FlutterSecureStorage();
+  final Random _autoTourRandom = Random();
+  bool _autoTourEnabled = false; // Opt-in only; never default-on for AdMob.
+  Timer? _autoTourTimer;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(_restoreAutoTourPreference());
     _liveRefreshTimer = Timer.periodic(
       _liveRefreshInterval,
       (_) => unawaited(_refreshActiveSurface()),
@@ -119,7 +129,9 @@ final class _SafeContractsShellState extends State<SafeContractsShell>
       _backgroundAt = DateTime.now();
     }
     _foreground = state == AppLifecycleState.resumed;
+    if (!_foreground) _autoTourTimer?.cancel();
     if (_foreground) {
+      _scheduleAutoTour(); // Foreground interval starts anew after resume.
       final backgroundAt = _backgroundAt;
       _backgroundAt = null;
       // App-open is permitted only on a genuine return from background.
@@ -141,9 +153,76 @@ final class _SafeContractsShellState extends State<SafeContractsShell>
   @override
   void dispose() {
     _liveRefreshTimer?.cancel();
+    _autoTourTimer?.cancel();
+    SafeContractsMobileAds.instance.setAutoTourMode(false);
     WidgetsBinding.instance.removeObserver(this);
     AlkenzyFullScreenAds.instance.reset();
     super.dispose();
+  }
+
+
+  Future<void> _restoreAutoTourPreference() async {
+    try {
+      final saved = await _autoTourStorage.read(key: _autoTourPreferenceKey);
+      if (mounted && saved == 'true') _setAutoTour(true, persist: false);
+    } on Object {
+      // Secure storage can be temporarily unavailable; default stays OFF.
+    }
+  }
+
+  void _setAutoTour(bool enabled, {bool persist = true}) {
+    if (!mounted || enabled == _autoTourEnabled) return;
+    setState(() => _autoTourEnabled = enabled);
+    // Suppress all app-owned and legacy ad placements during automated
+    // navigation. Automatic tabs must never generate monetized impressions.
+    SafeContractsMobileAds.instance.setAutoTourMode(enabled);
+    _scheduleAutoTour();
+    if (persist) {
+      unawaited(_persistAutoTour(enabled));
+    }
+  }
+
+  Future<void> _persistAutoTour(bool enabled) async {
+    try {
+      await _autoTourStorage.write(
+        key: _autoTourPreferenceKey,
+        value: enabled ? 'true' : 'false',
+      );
+    } on Object {
+      // UI remains usable if local secure storage is unavailable.
+    }
+  }
+
+  void _scheduleAutoTour() {
+    _autoTourTimer?.cancel();
+    _autoTourTimer = null;
+    if (!_autoTourEnabled || !_foreground || !mounted) return;
+    _autoTourTimer = Timer.periodic(
+      AlkenzyAutoTourMode.interval,
+      (_) => _advanceAutoTour(),
+    );
+  }
+
+  void _advanceAutoTour() {
+    if (!_autoTourEnabled || !_foreground || !mounted ||
+        _adNavigationInFlight || _liveRefreshInFlight ||
+        AlkenzyFullScreenAds.instance.isShowing ||
+        AlkenzyRewardedFun.instance.busy ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    final next = AlkenzyAutoTourMode.next(
+      current: _selected,
+      destinations: widget.policy.destinations,
+      randomIndex: _autoTourRandom.nextInt(1 << 30),
+    );
+    if (next == null || next == _selected) return;
+    // Never call _selectDestination: that records user navigation for
+    // full-screen AdMob and can create invalid automated ad traffic.
+    setState(() => _selected = next);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _autoTourEnabled) unawaited(_refreshActiveSurface());
+    });
   }
 
   Future<void> _refreshActiveSurface() async {
@@ -207,6 +286,7 @@ final class _SafeContractsShellState extends State<SafeContractsShell>
 
   void _selectDestination(MobileDestination destination) {
     if (_adNavigationInFlight) return;
+    if (_autoTourEnabled) _setAutoTour(false); // User takes control.
     if (_selected != destination) {
       final previous = _selected;
       AlkenzyFullScreenAds.instance.recordNavigation();
@@ -389,7 +469,12 @@ final class _SafeContractsShellState extends State<SafeContractsShell>
           ),
         ],
       ),
-      body: SafeContractsBackdrop(
+      body: Listener(
+        onPointerDown: (_) {
+          // A real user gesture ends the opt-in presentation immediately.
+          if (_autoTourEnabled) _setAutoTour(false);
+        },
+        child: SafeContractsBackdrop(
         child: Column(
           children: [
             if (widget.usingConfigDefaults)
@@ -425,6 +510,7 @@ final class _SafeContractsShellState extends State<SafeContractsShell>
               ),
             ),
           ],
+        ),
         ),
       ),
       floatingActionButton: quickAdds.isEmpty
@@ -546,6 +632,8 @@ final class _SafeContractsShellState extends State<SafeContractsShell>
         languageCode: widget.languageCode,
         onLanguageChanged: widget.onLanguageChanged,
         onClearSession: widget.onClearSession,
+        autoTourEnabled: _autoTourEnabled,
+        onAutoTourChanged: _setAutoTour,
       ),
     };
   }

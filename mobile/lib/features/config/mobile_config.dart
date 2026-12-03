@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/localization/runtime_translation_overrides.dart';
 import '../ads/mobile_ads_config.dart';
+import '../ads/alkenzy_ad_diagnostics.dart';
 
 final class MobileFeatureFlags {
   const MobileFeatureFlags({
@@ -150,31 +153,69 @@ final class SafeContractsMobileConfig {
 enum MobileConfigState { idle, loading, ready, error }
 
 final class MobileConfigController extends ChangeNotifier {
-  MobileConfigController(this.client);
-
+  MobileConfigController(this.client, {this.onConfigChanged});
   final SafeContractsApiClient client;
-
+  final void Function(SafeContractsMobileConfig)? onConfigChanged;
   MobileConfigState state = MobileConfigState.idle;
   SafeContractsMobileConfig config = const SafeContractsMobileConfig.defaults();
   String? errorMessage;
+  bool _trusted = false;
+  bool _inFlight = false;
+  bool _disposed = false;
+  Timer? _retryTimer;
+  // Config outages recover faster than banner No Fill without reloading ads.
+  final AlkenzyBannerRetry _retry = AlkenzyBannerRetry(
+    initialDelay: const Duration(seconds: 5),
+    maximumDelay: const Duration(minutes: 1),
+  );
+
+  bool get hasTrustedConfig => _trusted;
 
   Future<void> load() async {
-    state = MobileConfigState.loading;
-    errorMessage = null;
-    notifyListeners();
-
+    if (_disposed || _inFlight) return;
+    _inFlight = true;
+    _retryTimer?.cancel();
+    if (!_trusted) {
+      state = MobileConfigState.loading;
+      notifyListeners();
+    }
     try {
       final envelope = await client.get('mobile-config');
-      config = SafeContractsMobileConfig.fromData(envelope.data);
-      SafeContractsRuntimeTranslations.replace(config.translationOverrides);
+      final next = SafeContractsMobileConfig.fromData(envelope.data);
+      if (_disposed) return;
+      config = next;
+      _trusted = true;
+      _retry.reset();
       state = MobileConfigState.ready;
+      errorMessage = null;
+      SafeContractsRuntimeTranslations.replace(next.translationOverrides);
+      AlkenzyAdDiagnostics.record('remote-config', 'success');
+      onConfigChanged?.call(next);
+      _retryTimer = Timer(const Duration(minutes: 5), () => unawaited(load()));
     } on Object catch (error) {
-      config = const SafeContractsMobileConfig.defaults();
-      SafeContractsRuntimeTranslations.clear();
+      if (_disposed) return;
+      // Preserve an authoritative explicit OFF during transient outages.
+      // On first launch, legacy banner remains safely disabled by defaults.
+      if (!_trusted) {
+        config = const SafeContractsMobileConfig.defaults();
+        SafeContractsRuntimeTranslations.clear();
+        state = MobileConfigState.error;
+      }
       errorMessage = error.toString();
-      state = MobileConfigState.error;
+      AlkenzyAdDiagnostics.record('remote-config', 'failure',
+          code: error is SafeContractsApiException ? error.statusCode : null);
+      _retryTimer = Timer(_retry.nextDelay(), () => unawaited(load()));
+    } finally {
+      _inFlight = false;
+      if (!_disposed) notifyListeners();
     }
-    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _retryTimer?.cancel();
+    super.dispose();
   }
 }
 

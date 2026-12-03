@@ -22,6 +22,8 @@ final class ProfileScreen extends StatefulWidget {
     required this.languageCode,
     required this.onLanguageChanged,
     required this.onClearSession,
+    this.autoTourEnabled = false,
+    this.onAutoTourChanged,
     super.key,
   });
 
@@ -32,6 +34,8 @@ final class ProfileScreen extends StatefulWidget {
   final String languageCode;
   final ValueChanged<String> onLanguageChanged;
   final VoidCallback onClearSession;
+  final bool autoTourEnabled;
+  final ValueChanged<bool>? onAutoTourChanged;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -200,6 +204,8 @@ final class _ProfileScreenState extends State<ProfileScreen> {
         languageCode: widget.languageCode,
         onLanguageChanged: widget.onLanguageChanged,
         onLogout: widget.onClearSession,
+        autoTourEnabled: widget.autoTourEnabled,
+        onAutoTourChanged: widget.onAutoTourChanged,
         onUserGuide: () => unawaited(_openUserGuide()),
         onRuntimeInspector:
             _canInspectRuntime ? () => unawaited(_openRuntimeInspector()) : null,

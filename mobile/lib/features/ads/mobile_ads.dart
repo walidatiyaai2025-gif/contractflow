@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart' as gma;
 
 import 'mobile_ads_config.dart';
+import 'alkenzy_ad_diagnostics.dart';
 
 final class SafeContractsMobileAds extends ChangeNotifier {
   SafeContractsMobileAds._();
@@ -24,6 +25,10 @@ final class SafeContractsMobileAds extends ChangeNotifier {
   String _appLovinInitializedKey = '';
   bool _appLovinBannerActive = false;
   int _generation = 0;
+  bool _mobileInventoryAllowed = true;
+  bool _autoTourMode = false;
+  Timer? _legacyRetryTimer;
+  final AlkenzyBannerRetry _legacyRetry = AlkenzyBannerRetry();
 
   MobileAdProvider get provider => _config.provider;
 
@@ -46,6 +51,8 @@ final class SafeContractsMobileAds extends ChangeNotifier {
   bool get testMode => _ownedUnitsTestMode;
   bool get canUseGooglePlacements =>
       _ownedUnitsEnabled &&
+      _mobileInventoryAllowed &&
+      !_autoTourMode &&
       !kIsWeb &&
       defaultTargetPlatform == TargetPlatform.android;
 
@@ -79,10 +86,12 @@ final class SafeContractsMobileAds extends ChangeNotifier {
   }
 
   gma.BannerAd? get adMobBanner =>
+      !_autoTourMode &&
       _config.provider == MobileAdProvider.admob && _adMobBannerLoaded
           ? _adMobBanner
           : null;
   bool get appLovinBannerActive =>
+      !_autoTourMode &&
       _config.provider == MobileAdProvider.applovin &&
       _appLovinSdkInitialized &&
       _appLovinBannerActive &&
@@ -93,9 +102,24 @@ final class SafeContractsMobileAds extends ChangeNotifier {
           (_config.enabled && _config.provider == MobileAdProvider.admob)) &&
       _privacyOptionsRequired;
 
+  /// An opt-in, ad-free visual tour must not inflate monetized impressions.
+  void setAutoTourMode(bool active) {
+    if (_autoTourMode == active) return;
+    _autoTourMode = active;
+    notifyListeners();
+  }
+
+  bool get isAutoTourMode => _autoTourMode;
+
   Future<void> configure(MobileAdvertisingConfig config) async {
+    if (_generation > 0 && _config.sameRuntimeSettings(config)) {
+      return;
+    }
     _generation++;
     final generation = _generation;
+    _legacyRetryTimer?.cancel();
+    _legacyRetry.reset();
+    _mobileInventoryAllowed = config.allowMobilePlacements;
     _config = config;
     _disposeAdMobBanner();
     _appLovinBannerActive = false;
@@ -155,21 +179,61 @@ final class SafeContractsMobileAds extends ChangeNotifier {
             return;
           }
           _adMobBannerLoaded = true;
+          _legacyRetry.reset();
+          _legacyRetryTimer?.cancel();
+          AlkenzyAdDiagnostics.record('footer', 'loaded');
           notifyListeners();
         },
         onAdFailedToLoad: (failedAd, error) {
-          failedAd.dispose();
           if (generation != _generation || failedAd != _adMobBanner) {
+            failedAd.dispose();
+            return;
+          }
+          if (_adMobBannerLoaded) {
+            // SDK-managed AdMob auto-refresh may report No Fill. Preserve
+            // the native banner and its visible AdWidget so it can recover.
+            AlkenzyAdDiagnostics.record('footer', 'refresh-failure',
+                code: error.code, domain: error.domain);
             return;
           }
           _adMobBanner = null;
           _adMobBannerLoaded = false;
           notifyListeners();
+          WidgetsBinding.instance.addPostFrameCallback((_) => failedAd.dispose());
+          AlkenzyAdDiagnostics.record('footer', 'initial-failure',
+              code: error.code, domain: error.domain);
+          _scheduleLegacyRetry(config, generation);
         },
       ),
     );
     _adMobBanner = ad;
-    unawaited(ad.load());
+    AlkenzyAdDiagnostics.record('footer', 'load');
+    unawaited(ad.load().catchError((Object error) {
+      if (generation == _generation && identical(_adMobBanner, ad)) {
+        _adMobBanner = null;
+        _adMobBannerLoaded = false;
+        notifyListeners();
+        _scheduleLegacyRetry(config, generation);
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) => ad.dispose());
+      AlkenzyAdDiagnostics.record('footer', 'exception');
+    }));
+  }
+
+  void _scheduleLegacyRetry(MobileAdvertisingConfig config, int generation) {
+    if (generation != _generation || !_config.canRequestBanner ||
+        _config.provider != MobileAdProvider.admob) {
+      return;
+    }
+    _legacyRetryTimer?.cancel();
+    final delay = _legacyRetry.nextDelay();
+    AlkenzyAdDiagnostics.record('footer', 'retry-scheduled');
+    _legacyRetryTimer = Timer(delay, () {
+      _legacyRetryTimer = null;
+      if (generation == _generation && _adMobBanner == null) {
+        unawaited(_configureAdMob(config, generation));
+      }
+    });
   }
 
   Future<void> _configureAppLovin(
@@ -215,6 +279,9 @@ final class SafeContractsMobileAds extends ChangeNotifier {
 
   void disable() {
     _generation++;
+    _legacyRetryTimer?.cancel();
+    _legacyRetry.reset();
+    // Preserve known emergency/child policy while the user is logged out.
     _config = const MobileAdvertisingConfig.defaults();
     _disposeAdMobBanner();
     _appLovinBannerActive = false;
@@ -275,9 +342,12 @@ final class SafeContractsMobileAds extends ChangeNotifier {
   }
 
   void _disposeAdMobBanner() {
-    _adMobBanner?.dispose();
+    final previous = _adMobBanner;
     _adMobBanner = null;
     _adMobBannerLoaded = false;
+    if (previous != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
+    }
   }
 }
 

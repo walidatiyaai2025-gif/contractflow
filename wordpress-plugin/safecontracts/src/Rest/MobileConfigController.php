@@ -46,6 +46,9 @@ final class MobileConfigController
                 ],
                 'ads' => [
                     'enabled' => $config['ads_enabled'],
+                    'mobile_ads_enabled' => $config['ads_mobile_inventory_enabled'],
+                    'emergency_stop' => $config['ads_emergency_stop'],
+                    'child_directed' => $config['ads_child_directed'],
                     'test_mode' => $config['ads_test_mode'],
                     'banner_enabled' => $config['ads_banner_enabled'],
                     'provider' => $config['ads_provider'],

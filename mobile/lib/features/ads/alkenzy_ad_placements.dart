@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart' as gma;
 
 import 'alkenzy_ad_units.dart';
+import 'alkenzy_ad_diagnostics.dart';
 import 'mobile_ads.dart';
 
 /// In-content banner used by authenticated pages and the public landing slider.
@@ -19,7 +20,9 @@ class AlkenzyInlineBanner extends StatefulWidget {
 
 class _AlkenzyInlineBannerState extends State<AlkenzyInlineBanner> {
   final SafeContractsMobileAds _ads = SafeContractsMobileAds.instance;
+  final AlkenzyBannerRetry _retry = AlkenzyBannerRetry();
   gma.BannerAd? _banner;
+  Timer? _retryTimer;
   bool _loading = false;
   int _revision = 0;
   String? _requestedUnit;
@@ -40,18 +43,24 @@ class _AlkenzyInlineBannerState extends State<AlkenzyInlineBanner> {
     }
   }
 
+  void _disposeAfterDetach(gma.Ad ad) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => ad.dispose());
+  }
+
   void _clear() {
     _revision++;
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _retry.reset();
     final previous = _banner;
     _banner = null;
     _requestedUnit = null;
     _loading = false;
-    // AdWidget must be detached from the tree before its native ad is disposed.
     if (mounted) {
       setState(() {});
     }
     if (previous != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
+      _disposeAfterDetach(previous);
     }
   }
 
@@ -69,63 +78,105 @@ class _AlkenzyInlineBannerState extends State<AlkenzyInlineBanner> {
     if (unit != _requestedUnit) {
       _clear();
     }
-    if (!_loading && _banner == null) {
+    if (!_loading && _banner == null && _retryTimer?.isActive != true) {
       unawaited(_load(unit));
     }
+  }
+
+  void _scheduleRetry(int revision) {
+    if (!mounted || revision != _revision ||
+        !_ads.canUseGooglePlacements) {
+      return;
+    }
+    _retryTimer?.cancel();
+    final delay = _retry.nextDelay();
+    AlkenzyAdDiagnostics.record(widget.slot.name, 'retry-scheduled');
+    _retryTimer = Timer(delay, () {
+      _retryTimer = null;
+      if (mounted && revision == _revision) {
+        _onAdsChanged();
+      }
+    });
   }
 
   Future<void> _load(String unit) async {
     _loading = true;
     _requestedUnit = unit;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _loading) {
-        setState(() {});
-      }
-    });
     final revision = ++_revision;
+    AlkenzyAdDiagnostics.record(widget.slot.name, 'load');
+    if (mounted) {
+      setState(() {});
+    }
+    gma.BannerAd? created;
     try {
       if (!await _ads.ensureGooglePlacementsReady() ||
-          !mounted ||
-          !_ads.canUseGooglePlacements ||
+          !mounted || !_ads.canUseGooglePlacements ||
           revision != _revision) {
-        if (revision == _revision) {
-          _loading = false;
+        if (mounted && revision == _revision) {
+          setState(() => _loading = false);
+          AlkenzyAdDiagnostics.record(widget.slot.name, 'readiness-blocked');
+          _scheduleRetry(revision);
         }
         return;
       }
-      final banner = gma.BannerAd(
+      created = gma.BannerAd(
         adUnitId: unit,
         request: const gma.AdRequest(),
         size: gma.AdSize.banner,
         listener: gma.BannerAdListener(
           onAdLoaded: (ad) {
-            if (!mounted ||
-                revision != _revision ||
+            if (!mounted || revision != _revision ||
                 !_ads.canUseGooglePlacements) {
               ad.dispose();
               return;
             }
+            _retry.reset();
+            _retryTimer?.cancel();
+            if (identical(_banner, ad)) {
+              // AdMob refreshed the same native banner in place. Keep the
+              // AdWidget mounted; avoid destroying a healthy refresh cycle.
+              AlkenzyAdDiagnostics.record(widget.slot.name, 'refreshed');
+              return;
+            }
+            AlkenzyAdDiagnostics.record(widget.slot.name, 'loaded');
             setState(() {
               _banner = ad as gma.BannerAd;
               _loading = false;
             });
           },
           onAdFailedToLoad: (ad, error) {
-            ad.dispose();
-            if (mounted && revision == _revision) {
-              setState(() {
-                _loading = false;
-              });
+            if (!mounted || revision != _revision) {
+              ad.dispose();
+              return;
             }
+            if (identical(_banner, ad)) {
+              // After a successful load, Google owns visible banner refresh.
+              // Do not dispose and request another ad on a refresh No Fill.
+              AlkenzyAdDiagnostics.record(widget.slot.name, 'refresh-failure',
+                  code: error.code, domain: error.domain);
+              return;
+            }
+            setState(() => _loading = false);
+            _disposeAfterDetach(ad);
+            AlkenzyAdDiagnostics.record(widget.slot.name, 'initial-failure',
+                code: error.code, domain: error.domain);
+            // Only a banner never displayed needs a bounded re-creation.
+            _scheduleRetry(revision);
           },
         ),
       );
-      await banner.load();
+      await created.load();
     } on Object {
+      if (created != null) {
+        _disposeAfterDetach(created);
+      }
       if (mounted && revision == _revision) {
         setState(() {
+          _banner = null;
           _loading = false;
         });
+        AlkenzyAdDiagnostics.record(widget.slot.name, 'exception');
+        _scheduleRetry(revision);
       }
     }
   }
@@ -134,6 +185,7 @@ class _AlkenzyInlineBannerState extends State<AlkenzyInlineBanner> {
   void dispose() {
     _ads.removeListener(_onAdsChanged);
     _revision++;
+    _retryTimer?.cancel();
     _banner?.dispose();
     _banner = null;
     super.dispose();
@@ -145,9 +197,9 @@ class _AlkenzyInlineBannerState extends State<AlkenzyInlineBanner> {
       return const SizedBox.shrink();
     }
     final ad = _banner;
-    // Reserve space as soon as the request starts: do not shift action buttons
-    // when the ad creative arrives and cause accidental taps.
-    if (ad == null && !_loading) {
+    // On No Fill, collapse the empty placement instead of reserving a
+    // blank 320x50 slot; only render an AdWidget for a successfully loaded ad.
+    if (ad == null) {
       return const SizedBox.shrink();
     }
     return Padding(
@@ -156,7 +208,7 @@ class _AlkenzyInlineBannerState extends State<AlkenzyInlineBanner> {
         child: SizedBox(
           width: 320,
           height: 50,
-          child: ad == null ? const SizedBox.shrink() : gma.AdWidget(ad: ad),
+          child: gma.AdWidget(ad: ad),
         ),
       ),
     );

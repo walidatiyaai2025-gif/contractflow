@@ -11,6 +11,9 @@ final class MobileAdvertisingConfig {
     required this.appLovinBannerAdUnitId,
     required this.privacyPolicyUrl,
     required this.termsUrl,
+    this.mobileInventoryEnabled = true,
+    this.emergencyStop = false,
+    this.childDirected = false,
   });
 
   const MobileAdvertisingConfig.defaults()
@@ -22,7 +25,10 @@ final class MobileAdvertisingConfig {
         appLovinSdkKey = '',
         appLovinBannerAdUnitId = '',
         privacyPolicyUrl = '',
-        termsUrl = '';
+        termsUrl = '',
+        mobileInventoryEnabled = true,
+        emergencyStop = false,
+        childDirected = false;
 
   static const androidTestBannerAdUnitId =
       'ca-app-pub-3940256099942544/6300978111';
@@ -36,12 +42,34 @@ final class MobileAdvertisingConfig {
   final String appLovinBannerAdUnitId;
   final String privacyPolicyUrl;
   final String termsUrl;
+  final bool mobileInventoryEnabled;
+  final bool emergencyStop;
+  final bool childDirected;
+
+  bool get allowMobilePlacements =>
+      mobileInventoryEnabled && !emergencyStop && !childDirected;
+
+  /// Prevent periodic config polls from destroying a healthy banner when
+  /// no ad-relevant policy or provider value has changed.
+  bool sameRuntimeSettings(MobileAdvertisingConfig other) =>
+      enabled == other.enabled &&
+      testMode == other.testMode &&
+      bannerEnabled == other.bannerEnabled &&
+      provider == other.provider &&
+      adMobBannerAdUnitId == other.adMobBannerAdUnitId &&
+      appLovinSdkKey == other.appLovinSdkKey &&
+      appLovinBannerAdUnitId == other.appLovinBannerAdUnitId &&
+      privacyPolicyUrl == other.privacyPolicyUrl &&
+      termsUrl == other.termsUrl &&
+      mobileInventoryEnabled == other.mobileInventoryEnabled &&
+      emergencyStop == other.emergencyStop &&
+      childDirected == other.childDirected;
 
   // Backward-compatible alias for callers/tests written before provider support.
   String get bannerAdUnitId => adMobBannerAdUnitId;
 
   bool get canRequestBanner {
-    if (!enabled || !bannerEnabled) return false;
+    if (!allowMobilePlacements || !enabled || !bannerEnabled) return false;
     return switch (provider) {
       MobileAdProvider.admob =>
         testMode || _isAdMobAdUnitId(adMobBannerAdUnitId),
@@ -75,6 +103,16 @@ final class MobileAdvertisingConfig {
       ),
       privacyPolicyUrl: _normalizedUrl(data['privacy_policy_url']),
       termsUrl: _normalizedUrl(data['terms_url']),
+      // Missing legacy fields do not silently disable Android-owned units.
+      // Invalid explicit safety flags fail closed.
+      mobileInventoryEnabled: !data.containsKey('mobile_ads_enabled') ||
+          data['mobile_ads_enabled'] == true,
+      emergencyStop: data.containsKey('emergency_stop') &&
+          data['emergency_stop'] != false,
+      childDirected: (data.containsKey('child_directed') &&
+              data['child_directed'] != false) ||
+          (data.containsKey('under_age_of_consent') &&
+              data['under_age_of_consent'] != false),
     );
   }
 }

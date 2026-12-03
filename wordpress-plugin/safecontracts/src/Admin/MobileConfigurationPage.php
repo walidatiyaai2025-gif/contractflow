@@ -70,6 +70,9 @@ final class MobileConfigurationPage
                 'push_notifications_enabled' => isset($_POST['push_notifications_enabled']),
                 'collection_entry_enabled' => isset($_POST['collection_entry_enabled']),
                 'ads_enabled' => isset($_POST['ads_enabled']),
+                'ads_mobile_inventory_enabled' => isset($_POST['ads_mobile_inventory_enabled']),
+                'ads_emergency_stop' => isset($_POST['ads_emergency_stop']),
+                'ads_child_directed' => isset($_POST['ads_child_directed']),
                 'ads_test_mode' => isset($_POST['ads_test_mode']),
                 'ads_banner_enabled' => isset($_POST['ads_banner_enabled']),
                 'ads_provider' => $_POST['ads_provider'] ?? MobileConfiguration::AD_PROVIDER_ADMOB,
@@ -155,6 +158,18 @@ final class MobileConfigurationPage
                         <label class="safecontracts-check-row">
                             <input type="checkbox" name="ads_banner_enabled" value="1" <?php checked($config['ads_banner_enabled']); ?>>
                             <span><strong><?php echo esc_html(self::text('Show banner ads', 'إظهار إعلانات البانر')); ?></strong><br><small class="description"><?php echo esc_html(self::text('Allow the mobile banner placement to load ads.', 'السماح لمكان البانر داخل التطبيق بتحميل الإعلانات.')); ?></small></span>
+                        </label>
+                        <label class="safecontracts-check-row">
+                            <input type="checkbox" name="ads_mobile_inventory_enabled" value="1" <?php checked($config['ads_mobile_inventory_enabled']); ?>>
+                            <span><strong><?php echo esc_html(self::text('Enable Android-owned mobile ads', 'تفعيل إعلانات أندرويد الداخلية')); ?></strong><br><small class="description"><?php echo esc_html(self::text('Independent of the legacy WordPress footer provider. Uncheck to disable all app-owned mobile placements.', 'مستقل عن إعدادات البنر القديمة، وإلغاؤه يوقف مواضع إعلانات الموبايل.')); ?></small></span>
+                        </label>
+                        <label class="safecontracts-check-row">
+                            <input type="checkbox" name="ads_emergency_stop" value="1" <?php checked($config['ads_emergency_stop']); ?>>
+                            <span><strong><?php echo esc_html(self::text('Emergency stop for mobile ads', 'الإيقاف الطارئ لإعلانات الموبايل')); ?></strong></span>
+                        </label>
+                        <label class="safecontracts-check-row">
+                            <input type="checkbox" name="ads_child_directed" value="1" <?php checked($config['ads_child_directed']); ?>>
+                            <span><strong><?php echo esc_html(self::text('Child-directed mode: block mobile ads', 'وضع الأطفال: منع الإعلانات')); ?></strong></span>
                         </label>
                     </fieldset>
 
