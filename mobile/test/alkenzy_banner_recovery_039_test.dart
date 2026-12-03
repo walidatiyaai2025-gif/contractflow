@@ -44,6 +44,15 @@ void main() {
     expect(retry.nextDelay(), const Duration(minutes: 1));
   });
 
+  test('long outage never accelerates banner requests past the cap', () {
+    final retry = AlkenzyBannerRetry();
+    for (var i = 0; i < 60; i++) {
+      expect(retry.nextDelay() <= const Duration(minutes: 15), isTrue);
+    }
+    expect(retry.failures, 60);
+    expect(retry.nextDelay(), const Duration(minutes: 15));
+  });
+
   test('remote config retry stays independently bounded to 5–60 seconds', () {
     final retry = AlkenzyBannerRetry(
       initialDelay: const Duration(seconds: 5),
