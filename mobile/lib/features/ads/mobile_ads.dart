@@ -26,6 +26,7 @@ final class SafeContractsMobileAds extends ChangeNotifier {
   bool _appLovinBannerActive = false;
   int _generation = 0;
   bool _mobileInventoryAllowed = true;
+  bool _autoTourMode = false;
   Timer? _legacyRetryTimer;
   final AlkenzyBannerRetry _legacyRetry = AlkenzyBannerRetry();
 
@@ -51,6 +52,7 @@ final class SafeContractsMobileAds extends ChangeNotifier {
   bool get canUseGooglePlacements =>
       _ownedUnitsEnabled &&
       _mobileInventoryAllowed &&
+      !_autoTourMode &&
       !kIsWeb &&
       defaultTargetPlatform == TargetPlatform.android;
 
@@ -84,10 +86,12 @@ final class SafeContractsMobileAds extends ChangeNotifier {
   }
 
   gma.BannerAd? get adMobBanner =>
+      !_autoTourMode &&
       _config.provider == MobileAdProvider.admob && _adMobBannerLoaded
           ? _adMobBanner
           : null;
   bool get appLovinBannerActive =>
+      !_autoTourMode &&
       _config.provider == MobileAdProvider.applovin &&
       _appLovinSdkInitialized &&
       _appLovinBannerActive &&
@@ -97,6 +101,15 @@ final class SafeContractsMobileAds extends ChangeNotifier {
       (canUseGooglePlacements ||
           (_config.enabled && _config.provider == MobileAdProvider.admob)) &&
       _privacyOptionsRequired;
+
+  /// An opt-in, ad-free visual tour must not inflate monetized impressions.
+  void setAutoTourMode(bool active) {
+    if (_autoTourMode == active) return;
+    _autoTourMode = active;
+    notifyListeners();
+  }
+
+  bool get isAutoTourMode => _autoTourMode;
 
   Future<void> configure(MobileAdvertisingConfig config) async {
     if (_generation > 0 && _config.sameRuntimeSettings(config)) {

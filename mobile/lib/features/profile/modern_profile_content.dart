@@ -15,6 +15,8 @@ final class ModernProfileContent extends StatelessWidget {
     required this.onLanguageChanged,
     required this.onLogout,
     required this.onUserGuide,
+    this.autoTourEnabled = false,
+    this.onAutoTourChanged,
     this.avatarUrl,
     this.avatarUploading = false,
     this.onAvatarUpload,
@@ -28,6 +30,8 @@ final class ModernProfileContent extends StatelessWidget {
   final ValueChanged<String> onLanguageChanged;
   final VoidCallback onLogout;
   final VoidCallback onUserGuide;
+  final bool autoTourEnabled;
+  final ValueChanged<bool>? onAutoTourChanged;
   final String? avatarUrl;
   final bool avatarUploading;
   final VoidCallback? onAvatarUpload;
@@ -67,6 +71,22 @@ final class ModernProfileContent extends StatelessWidget {
                 languageCode: languageCode,
                 onLanguageChanged: onLanguageChanged,
               ),
+              if (onAutoTourChanged != null) ...[
+                const SizedBox(height: 10),
+                SafeContractsSurface(
+                  elevated: false,
+                  padding: EdgeInsets.zero,
+                  child: SwitchListTile.adaptive(
+                    key: const Key('profileAutoTourSwitch'),
+                    title: Text(ar ? 'الجولة التلقائية' : 'Automatic tour'),
+                    subtitle: Text(ar
+                        ? 'عرض التابات عشوائيًا كل 3 دقائق أثناء فتح التطبيق. تتوقف الإعلانات خلال الجولة، وتتوقف الجولة عند لمس الشاشة.'
+                        : 'Rotate tabs every 3 minutes while foregrounded. Ads pause during the tour; any touch ends it.'),
+                    value: autoTourEnabled,
+                    onChanged: onAutoTourChanged,
+                  ),
+                ),
+              ],
               if (onRuntimeInspector != null) ...[
                 const SizedBox(height: 10),
                 SizedBox(
