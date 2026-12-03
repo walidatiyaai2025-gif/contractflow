@@ -176,11 +176,18 @@ final class SafeContractsMobileAds extends ChangeNotifier {
             failedAd.dispose();
             return;
           }
+          if (_adMobBannerLoaded) {
+            // SDK-managed AdMob auto-refresh may report No Fill. Preserve
+            // the native banner and its visible AdWidget so it can recover.
+            AlkenzyAdDiagnostics.record('footer', 'refresh-failure',
+                code: error.code, domain: error.domain);
+            return;
+          }
           _adMobBanner = null;
           _adMobBannerLoaded = false;
           notifyListeners();
           WidgetsBinding.instance.addPostFrameCallback((_) => failedAd.dispose());
-          AlkenzyAdDiagnostics.record('footer', 'failure',
+          AlkenzyAdDiagnostics.record('footer', 'initial-failure',
               code: error.code, domain: error.domain);
           _scheduleLegacyRetry(config, generation);
         },
@@ -209,6 +216,7 @@ final class SafeContractsMobileAds extends ChangeNotifier {
     final delay = _legacyRetry.nextDelay();
     AlkenzyAdDiagnostics.record('footer', 'retry-scheduled');
     _legacyRetryTimer = Timer(delay, () {
+      _legacyRetryTimer = null;
       if (generation == _generation && _adMobBanner == null) {
         unawaited(_configureAdMob(config, generation));
       }

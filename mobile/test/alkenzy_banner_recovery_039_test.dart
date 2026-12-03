@@ -36,12 +36,21 @@ void main() {
     expect(current.sameRuntimeSettings(changed), isFalse);
   });
 
-  test('banner retry backs off and resets after a successful load', () {
+  test('banner initial-failure retry is bounded to 1–15 minutes', () {
     final retry = AlkenzyBannerRetry();
+    expect([for (var i = 0; i < 7; i++) retry.nextDelay().inSeconds],
+        [60, 120, 240, 480, 900, 900, 900]);
+    retry.reset();
+    expect(retry.nextDelay(), const Duration(minutes: 1));
+  });
+
+  test('remote config retry stays independently bounded to 5–60 seconds', () {
+    final retry = AlkenzyBannerRetry(
+      initialDelay: const Duration(seconds: 5),
+      maximumDelay: const Duration(minutes: 1),
+    );
     expect([for (var i = 0; i < 6; i++) retry.nextDelay().inSeconds],
         [5, 10, 20, 40, 60, 60]);
-    retry.reset();
-    expect(retry.nextDelay(), const Duration(seconds: 5));
   });
 
   test('diagnostics retain timestamp, event, error code and domain', () {

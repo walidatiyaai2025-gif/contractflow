@@ -163,7 +163,11 @@ final class MobileConfigController extends ChangeNotifier {
   bool _inFlight = false;
   bool _disposed = false;
   Timer? _retryTimer;
-  final AlkenzyBannerRetry _retry = AlkenzyBannerRetry();
+  // Config outages recover faster than banner No Fill without reloading ads.
+  final AlkenzyBannerRetry _retry = AlkenzyBannerRetry(
+    initialDelay: const Duration(seconds: 5),
+    maximumDelay: const Duration(minutes: 1),
+  );
 
   bool get hasTrustedConfig => _trusted;
 

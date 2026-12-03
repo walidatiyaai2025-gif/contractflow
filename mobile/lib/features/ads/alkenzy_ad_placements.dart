@@ -132,6 +132,12 @@ class _AlkenzyInlineBannerState extends State<AlkenzyInlineBanner> {
             }
             _retry.reset();
             _retryTimer?.cancel();
+            if (identical(_banner, ad)) {
+              // AdMob refreshed the same native banner in place. Keep the
+              // AdWidget mounted; avoid destroying a healthy refresh cycle.
+              AlkenzyAdDiagnostics.record(widget.slot.name, 'refreshed');
+              return;
+            }
             AlkenzyAdDiagnostics.record(widget.slot.name, 'loaded');
             setState(() {
               _banner = ad as gma.BannerAd;
@@ -143,15 +149,18 @@ class _AlkenzyInlineBannerState extends State<AlkenzyInlineBanner> {
               ad.dispose();
               return;
             }
-            setState(() {
-              if (identical(_banner, ad)) {
-                _banner = null;
-              }
-              _loading = false;
-            });
+            if (identical(_banner, ad)) {
+              // After a successful load, Google owns visible banner refresh.
+              // Do not dispose and request another ad on a refresh No Fill.
+              AlkenzyAdDiagnostics.record(widget.slot.name, 'refresh-failure',
+                  code: error.code, domain: error.domain);
+              return;
+            }
+            setState(() => _loading = false);
             _disposeAfterDetach(ad);
-            AlkenzyAdDiagnostics.record(widget.slot.name, 'failure',
+            AlkenzyAdDiagnostics.record(widget.slot.name, 'initial-failure',
                 code: error.code, domain: error.domain);
+            // Only a banner never displayed needs a bounded re-creation.
             _scheduleRetry(revision);
           },
         ),
@@ -188,7 +197,9 @@ class _AlkenzyInlineBannerState extends State<AlkenzyInlineBanner> {
       return const SizedBox.shrink();
     }
     final ad = _banner;
-    if (ad == null && !_loading && _retryTimer?.isActive != true) {
+    // On No Fill, collapse the empty placement instead of reserving a
+    // blank 320x50 slot; only render an AdWidget for a successfully loaded ad.
+    if (ad == null) {
       return const SizedBox.shrink();
     }
     return Padding(
@@ -197,7 +208,7 @@ class _AlkenzyInlineBannerState extends State<AlkenzyInlineBanner> {
         child: SizedBox(
           width: 320,
           height: 50,
-          child: ad == null ? const SizedBox.shrink() : gma.AdWidget(ad: ad),
+          child: gma.AdWidget(ad: ad),
         ),
       ),
     );

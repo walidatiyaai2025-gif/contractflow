@@ -1,4 +1,4 @@
-name: Build Alkenzy ADV 0.3.39 Build 39 Rewarded XO Google Play AAB
+name: Build Alkenzy ADV 0.3.40 Build 40 Rewarded XO Google Play AAB
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ on:
     branches:
       - fix/alkenzy-039-banner-config-recovery
     paths:
-      - .github/workflows/build-alkenzy-0.3.39-banner-recovery-aab.yml
+      - .github/workflows/build-alkenzy-0.3.40-banner-recovery-aab.yml
       - mobile/**
 
 permissions:
@@ -39,7 +39,7 @@ jobs:
         run: |
           set -euo pipefail
           git merge-base --is-ancestor 9171f1c357822f9118eb8058aab6fb145c475fc3 HEAD
-          test "$(awk '/^version:/{print $2; exit}' mobile/pubspec.yaml)" = "0.3.39+39"
+          test "$(awk '/^version:/{print $2; exit}' mobile/pubspec.yaml)" = "0.3.40+39"
           grep -Fq 'applicationId = "com.safecontracts.safecontracts_mobile"' mobile/android-release/app-build.gradle.kts
           grep -Fq 'targetSdk = maxOf(flutter.targetSdkVersion, 36)' mobile/android-release/app-build.gradle.kts
 
@@ -187,13 +187,13 @@ jobs:
           grep -Fq 'defaultValue: true' lib/features/ads/mobile_ads.dart
           grep -Fq 'defaultValue: false' lib/features/ads/mobile_ads.dart
 
-      - name: Verify 0.3.39 signed Build 37 lineage and R8-off mitigation
+      - name: Verify 0.3.40 signed Build 37 lineage and R8-off mitigation
         shell: bash
         run: |
           set -euo pipefail
           BASE="c8b87e91641b4de6d32db35098c9705fc2245b2d"
           git merge-base --is-ancestor "$BASE" HEAD
-          test "$(awk '/^version:/{print $2; exit}' mobile/pubspec.yaml)" = "0.3.39+39"
+          test "$(awk '/^version:/{print $2; exit}' mobile/pubspec.yaml)" = "0.3.40+39"
           grep -Fq 'isMinifyEnabled = false' mobile/android-release/app-build.gradle.kts
           grep -Fq 'isShrinkResources = false' mobile/android-release/app-build.gradle.kts
           ! grep -Eq 'isMinifyEnabled = true|isShrinkResources = true' mobile/android-release/app-build.gradle.kts
@@ -239,7 +239,7 @@ jobs:
             --dart-define=SC_ALKENZY_ADS_TEST_MODE=false \
             --dart-define=SC_API_BASE_URL="$API_BASE_URL"
           test -s build/app/outputs/flutter-apk/app-release.apk
-          cp build/app/outputs/flutter-apk/app-release.apk "$GITHUB_WORKSPACE/Alkenzy-ADV-0.3.39-B39-SAME-SOURCE-DIAGNOSTIC.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$GITHUB_WORKSPACE/Alkenzy-ADV-0.3.40-B40-SAME-SOURCE-DIAGNOSTIC.apk"
 
       - name: Verify release merged manifest permits devices without Wi-Fi
         shell: bash
@@ -274,7 +274,7 @@ jobs:
         run: |
           set -euo pipefail
           AAB="mobile/build/app/outputs/bundle/release/app-release.aab"
-          OUT="Alkenzy-ADV-0.3.39-B39-GOOGLE-PLAY.aab"
+          OUT="Alkenzy-ADV-0.3.40-B40-GOOGLE-PLAY.aab"
           EXPECTED_CERT_SHA256="$(cat "$RUNNER_TEMP/alkenzy-play-signing/cert_sha256")"
           test -s "$AAB"
           jarsigner -verify "$AAB"
@@ -290,8 +290,8 @@ jobs:
           sha256sum "$OUT" > "$OUT.sha256"
           cat > ALKENZY-GOOGLE-PLAY-RELEASE.txt <<EOF
           product=Alkenzy ADV
-          version_name=0.3.39
-          version_code=39
+          version_name=0.3.40
+          version_code=40
           package=com.safecontracts.safecontracts_mobile
           target_api=36
           functional_source_commit=$GITHUB_SHA
@@ -299,22 +299,22 @@ jobs:
           api_base_url=$API_BASE_URL
           upload_cert_sha256=$EXPECTED
           admob_app_id=ca-app-pub-3218037275900725~7401372044
-          release_gate=banner_recovery_remote_config_healthy_same_commit_signed_apk_aab
+          release_gate=google_optimized_auto_refresh_initial_retry_bounded_signed_aab
           previous_signed_source_commit=c8b87e91641b4de6d32db35098c9705fc2245b2d
           r8_minify_enabled=false
           r8_shrink_resources=false
-          feature=banner_retry_remote_policy_diagnostics_preserve_rewarded_xo
-          apk_same_commit=Alkenzy-ADV-0.3.39-B39-SAME-SOURCE-DIAGNOSTIC.apk
+          feature=sdk_auto_refresh_preserve_visible_banners_bounded_retry_diagnostics
+          apk_same_commit=Alkenzy-ADV-0.3.40-B40-SAME-SOURCE-DIAGNOSTIC.apk
           artifact=$OUT
           EOF
 
       - name: Upload verified Google Play AAB independently of diagnostic APK
         uses: actions/upload-artifact@v4
         with:
-          name: alkenzy-adv-0.3.39-b39-google-play-aab-${{ github.sha }}
+          name: alkenzy-adv-0.3.40-b40-google-play-aab-${{ github.sha }}
           path: |
-            Alkenzy-ADV-0.3.39-B39-GOOGLE-PLAY.aab
-            Alkenzy-ADV-0.3.39-B39-GOOGLE-PLAY.aab.sha256
+            Alkenzy-ADV-0.3.40-B40-GOOGLE-PLAY.aab
+            Alkenzy-ADV-0.3.40-B40-GOOGLE-PLAY.aab.sha256
             ALKENZY-GOOGLE-PLAY-RELEASE.txt
           if-no-files-found: error
           retention-days: 30
@@ -323,7 +323,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APK=Alkenzy-ADV-0.3.39-B39-SAME-SOURCE-DIAGNOSTIC.apk
+          APK=Alkenzy-ADV-0.3.40-B40-SAME-SOURCE-DIAGNOSTIC.apk
           test -s "$APK"
           EXPECTED="$(cat "$RUNNER_TEMP/alkenzy-play-signing/cert_sha256" | tr '[:lower:]' '[:upper:]' | tr -d ':[:space:]')"
           # Release APK signatures commonly use Android APK Signature Scheme v2/v3.
@@ -358,15 +358,15 @@ jobs:
           fi
           sha256sum "$APK" > "$APK.sha256"
 
-      - name: Upload Google Play 0.3.39 AAB
+      - name: Upload Google Play 0.3.40 AAB
         uses: actions/upload-artifact@v4
         with:
-          name: alkenzy-adv-0.3.39-b39-google-play-${{ github.sha }}
+          name: alkenzy-adv-0.3.40-b40-google-play-${{ github.sha }}
           path: |
-            Alkenzy-ADV-0.3.39-B39-GOOGLE-PLAY.aab
-            Alkenzy-ADV-0.3.39-B39-GOOGLE-PLAY.aab.sha256
+            Alkenzy-ADV-0.3.40-B40-GOOGLE-PLAY.aab
+            Alkenzy-ADV-0.3.40-B40-GOOGLE-PLAY.aab.sha256
             ALKENZY-GOOGLE-PLAY-RELEASE.txt
-            Alkenzy-ADV-0.3.39-B39-SAME-SOURCE-DIAGNOSTIC.apk
-            Alkenzy-ADV-0.3.39-B39-SAME-SOURCE-DIAGNOSTIC.apk.sha256
+            Alkenzy-ADV-0.3.40-B40-SAME-SOURCE-DIAGNOSTIC.apk
+            Alkenzy-ADV-0.3.40-B40-SAME-SOURCE-DIAGNOSTIC.apk.sha256
           if-no-files-found: error
           retention-days: 30
