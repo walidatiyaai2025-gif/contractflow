@@ -44,3 +44,7 @@ legitimate when AdMob has no eligible demand or ad serving is limited.
 References:
 - https://developers.google.com/admob/flutter/banner
 - https://support.google.com/admob/answer/3245199
+
+Version governance: WordPress plugin metadata and mobile pubspec both track
+0.3.40 for source/CI parity; a signed mobile AAB does **not** deploy or
+upgrade the live WordPress plugin. Validate backend compatibility separately.
