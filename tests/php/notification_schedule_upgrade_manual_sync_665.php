@@ -66,9 +66,15 @@ sc_665_sync_assert(
     strpos($scheduler, 'self::syncAfterUpgrade();') > strpos($scheduler, "if (function_exists('wp_next_scheduled')"),
     'upgrade reconciliation remains outside the cron-registration guard and therefore does not wait for WP-Cron availability'
 );
+$matches = [];
+$constantMatches = [];
+$hasHeader = preg_match('/\\bVersion:\\s*(\\d+\\.\\d+\\.\\d+)/', $bootstrap, $matches) === 1;
+$hasConstant = preg_match("/SAFECONTRACTS_VERSION',\\s*'(\\d+\\.\\d+\\.\\d+)'/", $bootstrap, $constantMatches) === 1;
 sc_665_sync_assert(
-    str_contains($bootstrap, 'Version: 0.3.25') && str_contains($bootstrap, "SAFECONTRACTS_VERSION', '0.3.25'"),
-    'upgrade/manual reconciliation ships only in forward release 0.3.25'
+    $hasHeader && $hasConstant &&
+    $matches[1] === $constantMatches[1] &&
+    version_compare($matches[1], '0.3.25', '>='),
+    'upgrade/manual reconciliation stays available in all forward releases at or after 0.3.25'
 );
 
 echo "SafeContracts notification upgrade/manual sync #665 passed ({$tests} assertions).\n";

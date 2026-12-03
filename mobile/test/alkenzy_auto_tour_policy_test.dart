@@ -1,8 +1,21 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safecontracts_mobile/features/navigation/auto_tour_mode.dart';
 import 'package:safecontracts_mobile/features/navigation/navigation_policy.dart';
 
 void main() {
+  test('automated rotation suppresses paid ads and does not count as user navigation', () {
+    final ads = File('lib/features/ads/mobile_ads.dart').readAsStringSync();
+    final shell = File('lib/features/navigation/app_shell.dart').readAsStringSync();
+    expect(ads, contains('!_autoTourMode &&'));
+    expect(ads, contains('setAutoTourMode(bool active)'));
+    final tour = shell.split('void _advanceAutoTour()').last.split('Future<void> _refreshActiveSurface()').first;
+    expect(tour, isNot(contains('recordNavigation()')));
+    expect(tour, isNot(contains('maybeShowAtNaturalBreak(')));
+    expect(tour, contains('AlkenzyAutoTourMode.next('));
+  });
+
   test('auto tour is opt-in and never on by default', () {
     expect(AlkenzyAutoTourMode.enabledByDefault, isFalse);
     expect(AlkenzyAutoTourMode.interval, const Duration(minutes: 3));
