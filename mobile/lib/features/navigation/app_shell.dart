@@ -208,7 +208,9 @@ final class _SafeContractsShellState extends State<SafeContractsShell>
         _adNavigationInFlight || _liveRefreshInFlight ||
         AlkenzyFullScreenAds.instance.isShowing ||
         AlkenzyRewardedFun.instance.busy ||
-        ModalRoute.of(context)?.isCurrent != true) return;
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
     final next = AlkenzyAutoTourMode.next(
       current: _selected,
       destinations: widget.policy.destinations,
