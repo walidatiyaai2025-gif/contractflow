@@ -1,0 +1,53 @@
+name: Alkenzy ADV Meta AdMob Bidding Integration
+
+on:
+  push:
+    branches:
+      - feat/alkenzy-adv-admob-meta-bidding
+  pull_request:
+    branches:
+      - fix/alkenzy-039-banner-config-recovery
+    paths:
+      - mobile/pubspec.yaml
+      - mobile/android-release/app-build.gradle.kts
+      - mobile/test/alkenzy_meta_mediation_contract_test.dart
+      - mobile/docs/META_ADMOB_MEDIATION.md
+      - .github/workflows/alkenzy-meta-admob-bidding.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-mediation-adapter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.8'
+          channel: stable
+          cache: true
+      - name: Resolve Google Mobile Ads 7 + Meta 1.5.1
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter pub deps --style=compact | grep -F 'gma_mediation_meta'
+      - name: Static analysis and mediation invariants
+        working-directory: mobile
+        run: |
+          flutter analyze
+          flutter test test/alkenzy_meta_mediation_contract_test.dart
+          flutter test test/alkenzy_ad_units_policy_test.dart
+          flutter test test/alkenzy_banner_recovery_039_test.dart
+          flutter test test/alkenzy_auto_tour_policy_test.dart
+      - name: Reconstruct Android release scaffold without production signing
+        run: |
+          ./scripts/bootstrap_android.sh
+      - name: Compile Android APK with Meta adapter in test mode
+        working-directory: mobile
+        run: |
+          flutter build apk --debug --dart-define=SC_ALKENZY_ADS_TEST_MODE=true
+          test -s build/app/outputs/flutter-apk/app-debug.apk
