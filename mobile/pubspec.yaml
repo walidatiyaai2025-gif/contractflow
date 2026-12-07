@@ -18,6 +18,9 @@ dependencies:
   flutter_secure_storage: ^10.3.1
   google_fonts: ^6.2.1
   google_mobile_ads: ^7.0.0
+  # Exact adapter matches the 7.x Google Mobile Ads plugin already in this app.
+  # Do not use ^ here: later adapter versions require newer Google Mobile Ads.
+  gma_mediation_meta: 1.5.1
   applovin_max: ^4.6.4
   image_picker: ^1.1.2
   local_auth: ^2.3.0

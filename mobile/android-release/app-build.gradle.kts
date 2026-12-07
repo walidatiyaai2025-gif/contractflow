@@ -20,7 +20,8 @@ android {
 
     defaultConfig {
         applicationId = "com.safecontracts.safecontracts_mobile"
-        minSdk = maxOf(flutter.minSdkVersion, 23)
+        // Meta Audience Network Flutter mediation requires Android API 24+.
+        minSdk = maxOf(flutter.minSdkVersion, 24)
         targetSdk = maxOf(flutter.targetSdkVersion, 36)
         versionCode = flutter.versionCode
         versionName = flutter.versionName
